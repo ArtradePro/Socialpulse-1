@@ -73,12 +73,44 @@ const start = async (): Promise<void> => {
         }
     });
 
+    const jwt = require('jsonwebtoken');
+    const { db } = require('./config/database');
+
+    io.use((socket, next) => {
+        const token = socket.handshake.auth?.token as string | undefined;
+        if (!token || !process.env.JWT_SECRET) {
+            return next(new Error('Unauthorized'));
+        }
+        try {
+            const payload = jwt.verify(token, process.env.JWT_SECRET) as { userId?: string };
+            if (!payload?.userId) return next(new Error('Unauthorized'));
+            (socket as any).userId = payload.userId;
+            return next();
+        } catch {
+            return next(new Error('Unauthorized'));
+        }
+    });
+
     io.on('connection', (socket) => {
-        socket.on('join-workspace', (workspaceId: string) => {
-            socket.join(`workspace:${workspaceId}`);
+        const userId = (socket as any).userId as string;
+
+        socket.on('join-workspace', async (workspaceId: string) => {
+            if (!workspaceId || typeof workspaceId !== 'string') return;
+            try {
+                const { rows } = await db.query(
+                    'SELECT 1 FROM workspace_members WHERE workspace_id = $1 AND user_id = $2 LIMIT 1',
+                    [workspaceId, userId]
+                );
+                if (rows.length > 0) {
+                    socket.join(`workspace:${workspaceId}`);
+                }
+            } catch {
+                // Ignore invalid workspace IDs
+            }
         });
 
         socket.on('mouse-move', (data: { workspaceId: string; x: number; y: number; fullName: string; color: string; avatar?: string }) => {
+            if (!data?.workspaceId || !socket.rooms.has(`workspace:${data.workspaceId}`)) return;
             socket.to(`workspace:${data.workspaceId}`).emit('cursor-update', {
                 socketId: socket.id,
                 x: data.x,

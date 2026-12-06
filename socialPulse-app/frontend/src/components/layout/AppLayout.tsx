@@ -1,6 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Outlet, NavLink, useNavigate } from 'react-router-dom';
-import { io, Socket } from 'socket.io-client';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAppSelector, useAppDispatch } from '../../store/hooks';
 import { logout, setUser } from '../../store/authSlice';
 import api from '../../services/api';
@@ -8,211 +7,159 @@ import {
     LayoutDashboard, PenSquare, Calendar, BarChart3, Settings,
     LogOut, Menu, X, HardDrive, CreditCard, Megaphone, Hash, FileText,
     Sparkles, Paintbrush, Rss, Radio, Inbox, Gift, Key, Building2,
-    ShoppingBag, MousePointer, Share2, Bell, Hand, Store, Target, Mail, Zap, Search
+    ShoppingBag, Store, Target, Mail, Zap, Search, ChevronDown, ChevronRight,
+    Wand2, Image as ImageIcon, Plus
 } from 'lucide-react';
 import { NotificationBell } from '../notifications/NotificationBell';
 import { WorkspaceSwitcher } from '../common/WorkspaceSwitcher';
 import { useBrand } from '../../contexts/BrandContext';
 import { usePlan } from '../../hooks/usePlan';
 
-const navSections = [
+interface NavItem {
+    path: string;
+    icon: React.ComponentType<{ className?: string }>;
+    label: string;
+}
+
+interface NavSection {
+    id: string;
+    label: string;
+    collapsible?: boolean;
+    defaultOpen?: boolean;
+    items: NavItem[];
+}
+
+const navSections: NavSection[] = [
     {
-        label: 'Publish',
+        id: 'essentials',
+        label: 'Essentials',
+        collapsible: false,
+        defaultOpen: true,
         items: [
-            { path: '/dashboard',  icon: LayoutDashboard, label: 'Dashboard' },
-            { path: '/studio',     icon: Sparkles,        label: 'Content Studio' },
-            { path: '/scheduler',  icon: Calendar,        label: 'Scheduler' },
-            { path: '/campaigns',  icon: Megaphone,       label: 'Campaigns' },
-            { path: '/magic-plan', icon: Sparkles,        label: 'Magic Plan' },
-            { path: '/ads',        icon: Target,          label: 'Paid Ads' },
+            { path: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
+            { path: '/studio',    icon: PenSquare,       label: 'Create Post' },
+            { path: '/scheduler', icon: Calendar,        label: 'Calendar' },
+            { path: '/media',     icon: HardDrive,       label: 'Media Library' },
+            { path: '/inbox',     icon: Inbox,           label: 'Inbox' },
+            { path: '/analytics', icon: BarChart3,       label: 'Analytics' },
         ],
     },
     {
-        label: 'Marketing',
+        id: 'creative',
+        label: 'AI & Creative',
+        collapsible: true,
+        defaultOpen: false,
         items: [
-            { path: '/marketing',              icon: Mail,        label: 'Email & SMS' },
-            { path: '/marketing/scraper',      icon: Search,      label: 'Lead Scraper' },
-            { path: '/marketing/automations',  icon: Zap,         label: 'Automations' },
-            { path: '/analytics',              icon: BarChart3,   label: 'Analytics' },
-            { path: '/marketing/plans',        icon: CreditCard,  label: 'Plans' },
+            { path: '/magic-plan',   icon: Wand2,      label: 'Magic Plan' },
+            { path: '/media-studio', icon: Sparkles,   label: 'AI Media Studio' },
+            { path: '/image-gen',    icon: ImageIcon,  label: 'Image Generator' },
+            { path: '/image-editor', icon: Paintbrush, label: 'Image Editor' },
+            { path: '/templates',    icon: FileText,   label: 'Templates' },
+            { path: '/hashtag-sets', icon: Hash,       label: 'Hashtag Sets' },
         ],
     },
     {
-        label: 'Assets',
+        id: 'growth',
+        label: 'Growth & Ads',
+        collapsible: true,
+        defaultOpen: false,
         items: [
-            { path: '/media',         icon: HardDrive,   label: 'Media Library' },
-            { path: '/hashtag-sets',  icon: Hash,        label: 'Hashtag Sets' },
-            { path: '/templates',     icon: FileText,    label: 'Templates' },
-            { path: '/image-gen',     icon: Sparkles,    label: 'Image Generator' },
-            { path: '/media-studio',  icon: Sparkles,    label: 'AI Media Studio' },
-            { path: '/image-editor',  icon: Paintbrush,  label: 'Image Editor' },
-            { path: '/ecommerce',     icon: ShoppingBag, label: 'E-commerce' },
-            { path: '/storefront',    icon: Store,       label: 'Mobile Storefront' },
+            { path: '/campaigns',             icon: Megaphone, label: 'Campaigns' },
+            { path: '/ads',                   icon: Target,    label: 'Paid Ads' },
+            { path: '/marketing',             icon: Mail,      label: 'Email & SMS' },
+            { path: '/marketing/automations', icon: Zap,       label: 'Automations' },
+            { path: '/marketing/scraper',     icon: Search,    label: 'Lead Scraper' },
+            { path: '/listening',             icon: Radio,     label: 'Social Listening' },
+            { path: '/rss',                   icon: Rss,       label: 'RSS Feeds' },
         ],
     },
     {
-        label: 'Monitor',
+        id: 'shop',
+        label: 'Shop',
+        collapsible: true,
+        defaultOpen: false,
         items: [
-            { path: '/rss',       icon: Rss,   label: 'RSS Feeds' },
-            { path: '/listening', icon: Radio, label: 'Social Listening' },
-            { path: '/inbox',     icon: Inbox, label: 'Unified Inbox' },
+            { path: '/storefront', icon: Store,       label: 'Mini-Shop' },
+            { path: '/ecommerce',  icon: ShoppingBag, label: 'Connect Store' },
         ],
     },
     {
+        id: 'account',
         label: 'Account',
+        collapsible: true,
+        defaultOpen: true,
         items: [
             { path: '/workspaces', icon: Building2,  label: 'Workspaces' },
-            { path: '/referrals',  icon: Gift,        label: 'Referrals' },
-            { path: '/api-keys',   icon: Key,         label: 'API Keys' },
-            { path: '/billing',    icon: CreditCard,  label: 'Plans & Billing' },
-            { path: '/settings',   icon: Settings,    label: 'Settings' },
+            { path: '/billing',    icon: CreditCard, label: 'Plans & Billing' },
+            { path: '/settings',   icon: Settings,   label: 'Settings' },
+            { path: '/referrals',  icon: Gift,       label: 'Referrals' },
+            { path: '/api-keys',   icon: Key,        label: 'API Keys' },
         ],
     },
 ];
 
-// Flat list used for page title lookup
-const allNavItems = navSections.flatMap(s => s.items);
+// Flat list sorted by path length descending for accurate longest-prefix matching
+const allNavItems = navSections
+    .flatMap(s => s.items)
+    .sort((a, b) => b.path.length - a.path.length);
 
 const AppLayout: React.FC = () => {
-    const [sidebarOpen, setSidebarOpen] = useState(true);
+    const [sidebarOpen, setSidebarOpen] = useState(() =>
+        typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+    );
+    const [openSections, setOpenSections] = useState<Record<string, boolean>>(() => {
+        const initial: Record<string, boolean> = {};
+        navSections.forEach(s => {
+            initial[s.id] = s.defaultOpen ?? true;
+        });
+        return initial;
+    });
+
     const { user } = useAppSelector(state => state.auth);
+    const { activeId } = useAppSelector(state => state.workspace);
     const brand = useBrand();
     const { usage } = usePlan();
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
-    const { activeId } = useAppSelector(state => state.workspace);
+    const location = useLocation();
 
-    const [multiplayerActive, setMultiplayerActive] = useState(false);
-    const [isWsConnected, setIsWsConnected] = useState(false);
-    const [remoteCursors, setRemoteCursors] = useState<Record<string, {
-        socketId: string;
-        fullName: string;
-        color: string;
-        x: number;
-        y: number;
-        avatar?: string;
-        lastSeen: number;
-    }>>({});
-
-    const getUserColor = (userId: string) => {
-        const colors = [
-            '#F87171', '#F59E0B', '#10B981', '#3B82F6', '#6366F1', 
-            '#8B5CF6', '#EC4899', '#14B8A6', '#F43F5E', '#06B6D4'
-        ];
-        let hash = 0;
-        for (let i = 0; i < userId.length; i++) {
-            hash = userId.charCodeAt(i) + ((hash << 5) - hash);
-        }
-        const index = Math.abs(hash) % colors.length;
-        return colors[index];
-    };
-
-    // WebSocket sync effect
+    // Auto-expand the section containing the current route
     useEffect(() => {
-        if (!multiplayerActive || !activeId || !user) {
-            setRemoteCursors({});
-            setIsWsConnected(false);
-            return;
+        const activeSection = navSections.find(section =>
+            section.items.some(item =>
+                location.pathname === item.path ||
+                (item.path !== '/marketing' && location.pathname.startsWith(item.path + '/'))
+            )
+        );
+        if (activeSection && activeSection.collapsible) {
+            setOpenSections(prev =>
+                prev[activeSection.id] ? prev : { ...prev, [activeSection.id]: true }
+            );
         }
+    }, [location.pathname]);
 
-        const socketUrl = (() => {
-            const apiUrl = (import.meta.env.VITE_API_URL as string | undefined) || '';
-            if (apiUrl.endsWith('/api')) {
-                return apiUrl.substring(0, apiUrl.length - 4);
-            }
-            return apiUrl || window.location.origin;
-        })();
-
-        console.log(`🔌 Connecting to WebSocket at ${socketUrl}`);
-        const socket: Socket = io(socketUrl, {
-            withCredentials: true,
-            transports: ['websocket', 'polling']
-        });
-
-        socket.on('connect', () => {
-            console.log('🔌 WebSocket connected:', socket.id);
-            setIsWsConnected(true);
-            socket.emit('join-workspace', activeId);
-        });
-
-        socket.on('cursor-update', (data: { socketId: string; x: number; y: number; fullName: string; color: string; avatar?: string }) => {
-            setRemoteCursors(prev => ({
-                ...prev,
-                [data.socketId]: {
-                    ...data,
-                    lastSeen: Date.now()
-                }
-            }));
-        });
-
-        socket.on('cursor-remove', (socketId: string) => {
-            setRemoteCursors(prev => {
-                const next = { ...prev };
-                delete next[socketId];
-                return next;
-            });
-        });
-
-        socket.on('disconnect', () => {
-            setIsWsConnected(false);
-        });
-
-        socket.on('connect_error', (err) => {
-            setIsWsConnected(false);
-        });
-
-        // Cleanup stale cursors
-        const cleanupInterval = setInterval(() => {
-            const now = Date.now();
-            setRemoteCursors(prev => {
-                let changed = false;
-                const next = { ...prev };
-                for (const [id, cursor] of Object.entries(next)) {
-                    if (now - cursor.lastSeen > 10000) {
-                        delete next[id];
-                        changed = true;
-                    }
-                }
-                return changed ? next : prev;
-            });
-        }, 5000);
-
-        // Track local mouse movement and emit coordinates
-        let lastSent = 0;
-        const handleMouseMove = (e: MouseEvent) => {
-            const now = Date.now();
-            if (now - lastSent < 50) return; // throttle 50ms
-            lastSent = now;
-
-            const x = (e.clientX / window.innerWidth) * 100;
-            const y = (e.clientY / window.innerHeight) * 100;
-
-            socket.emit('mouse-move', {
-                workspaceId: activeId,
-                x,
-                y,
-                fullName: user.fullName,
-                color: getUserColor(user.id),
-                avatar: user.avatar
-            });
-        };
-
-        window.addEventListener('mousemove', handleMouseMove);
-
-        return () => {
-            window.removeEventListener('mousemove', handleMouseMove);
-            clearInterval(cleanupInterval);
-            socket.disconnect();
-        };
-    }, [multiplayerActive, activeId, user]);
-
-    const displayCursors = isWsConnected ? remoteCursors : {};
+    const currentPageLabel = useMemo(() => {
+        const exact = allNavItems.find(item => location.pathname === item.path);
+        if (exact) return exact.label;
+        const prefix = allNavItems.find(item => location.pathname.startsWith(item.path + '/'));
+        return prefix?.label || 'Dashboard';
+    }, [location.pathname]);
 
     useEffect(() => {
         const fetchProfile = async () => {
             try {
                 const { data } = await api.get('/auth/profile');
-                if (data.user) dispatch(setUser(data.user));
+                const raw = data?.user || data;
+                if (raw?.id) {
+                    dispatch(setUser({
+                        id: raw.id,
+                        email: raw.email,
+                        fullName: raw.fullName || raw.full_name || 'User',
+                        avatar: raw.avatar || raw.avatar_url,
+                        plan: raw.plan || 'free',
+                        aiCredits: raw.aiCredits ?? raw.ai_credits ?? 10,
+                    }));
+                }
             } catch (err) {
                 console.error('Failed to sync profile:', err);
             }
@@ -220,42 +167,77 @@ const AppLayout: React.FC = () => {
         fetchProfile();
     }, [dispatch]);
 
+    const toggleSection = (id: string) => {
+        setOpenSections(prev => ({ ...prev, [id]: !prev[id] }));
+    };
+
+    const handleNavClick = () => {
+        if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+            setSidebarOpen(false);
+        }
+    };
+
     const handleLogout = () => {
         dispatch(logout());
         navigate('/login');
     };
 
     return (
-        <div className="flex h-screen bg-[#F3F3F3] text-gray-800 relative overflow-hidden select-none">
-            
+        <div className="flex h-screen bg-[#F3F3F3] text-gray-800 relative overflow-hidden">
+            {/* Mobile Backdrop */}
+            {sidebarOpen && (
+                <div
+                    className="fixed inset-0 bg-black/50 z-20 lg:hidden"
+                    onClick={() => setSidebarOpen(false)}
+                />
+            )}
+
             {/* Sidebar */}
             <aside
                 className={`${
-                    sidebarOpen ? 'w-64' : 'w-20'
-                } bg-[#1E1E1E] border-r border-[#2C2C2C] flex flex-col transition-all duration-300 ease-in-out z-20 select-none shrink-0`}
+                    sidebarOpen ? 'w-64 translate-x-0' : 'w-20 -translate-x-full lg:translate-x-0'
+                } fixed lg:static inset-y-0 left-0 bg-[#1E1E1E] border-r border-[#2C2C2C] flex flex-col transition-all duration-300 ease-in-out z-30 shrink-0`}
             >
                 {/* Logo */}
                 <div className="flex items-center justify-between p-4 border-b border-[#2C2C2C] h-[57px] shrink-0">
-                    <div className="flex items-center gap-2 overflow-hidden">
+                    <div
+                        className="flex items-center gap-2 overflow-hidden cursor-pointer"
+                        onClick={() => navigate('/dashboard')}
+                    >
                         <img
                             src={brand.brandLogoUrl ?? '/logo.png'}
-                            alt="SocialPulse"
+                            alt={brand.brandName || 'SocialPulse'}
                             className="h-7 w-7 object-cover aspect-square shrink-0 rounded-lg border border-purple-500/20"
                         />
                         {sidebarOpen && (
                             <span className="text-sm font-extrabold tracking-wider text-white uppercase truncate">
-                                SOCIAL<span className="text-[#0C8CE9]">PULSE</span>
+                                {brand.brandName ? (
+                                    brand.brandName
+                                ) : (
+                                    <>
+                                        SOCIAL<span className="text-[#0C8CE9]">PULSE</span>
+                                    </>
+                                )}
                             </span>
                         )}
                     </div>
+                    {sidebarOpen && (
+                        <button
+                            onClick={() => setSidebarOpen(false)}
+                            className="p-1 rounded-lg hover:bg-[#2C2C2C] text-gray-400 hover:text-white lg:hidden"
+                            aria-label="Close sidebar"
+                        >
+                            <X className="w-4 h-4" />
+                        </button>
+                    )}
                 </div>
 
                 {/* AI Credits Badge */}
-                {sidebarOpen && (() => {
-                    const used  = usage?.aiCredits?.used  ?? 0;
-                    const limit = usage?.aiCredits?.limit;
+                {sidebarOpen && usage && (() => {
+                    const used  = usage.aiCredits?.used  ?? 0;
+                    const limit = usage.aiCredits?.limit;
                     const isUnlimited = limit === 'unlimited';
-                    const limitNum = isUnlimited ? null : (limit as number);
+                    const limitNum = isUnlimited ? null : (typeof limit === 'number' ? limit : 0);
                     const pct = limitNum ? Math.min((used / limitNum) * 100, 100) : 0;
                     const isLow      = !isUnlimited && pct >= 80;
                     const isCritical = !isUnlimited && pct >= 95;
@@ -310,34 +292,57 @@ const AppLayout: React.FC = () => {
                 })()}
 
                 {/* Navigation */}
-                <nav className="flex-1 px-3 py-4 space-y-4 overflow-y-auto figma-scrollbar">
-                    {navSections.map(section => (
-                        <div key={section.label} className="space-y-1">
-                            {sidebarOpen && (
-                                <p className="px-3 mb-1 text-[9px] font-bold uppercase tracking-widest text-gray-500">
-                                    {section.label}
-                                </p>
-                            )}
-                            <div className="space-y-0.5">
-                                {section.items.map(({ path, icon: Icon, label }) => (
-                                    <NavLink
-                                        key={path}
-                                        to={path}
-                                        className={({ isActive }) =>
-                                            `flex items-center gap-2.5 px-3 py-1.5 rounded-lg transition-all duration-150 group ${
-                                                isActive
-                                                    ? 'bg-[#0C8CE9] text-white shadow-sm font-semibold'
-                                                    : 'text-gray-400 hover:bg-[#2C2C2C] hover:text-white'
-                                            }`
-                                        }
-                                    >
-                                        <Icon className="w-3.5 h-3.5 shrink-0" />
-                                        {sidebarOpen && <span className="text-xs font-medium">{label}</span>}
-                                    </NavLink>
-                                ))}
+                <nav className="flex-1 px-3 py-4 space-y-3 overflow-y-auto figma-scrollbar">
+                    {navSections.map(section => {
+                        const isOpen = !section.collapsible || !sidebarOpen || openSections[section.id];
+                        return (
+                            <div key={section.id} className="space-y-1">
+                                {sidebarOpen && (
+                                    section.collapsible ? (
+                                        <button
+                                            type="button"
+                                            onClick={() => toggleSection(section.id)}
+                                            className="w-full flex items-center justify-between px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-gray-500 hover:text-gray-300 transition-colors"
+                                        >
+                                            <span>{section.label}</span>
+                                            {isOpen ? (
+                                                <ChevronDown className="w-3 h-3" />
+                                            ) : (
+                                                <ChevronRight className="w-3 h-3" />
+                                            )}
+                                        </button>
+                                    ) : (
+                                        <p className="px-3 mb-1 text-[10px] font-bold uppercase tracking-widest text-gray-500">
+                                            {section.label}
+                                        </p>
+                                    )
+                                )}
+                                {isOpen && (
+                                    <div className="space-y-0.5">
+                                        {section.items.map(({ path, icon: Icon, label }) => (
+                                            <NavLink
+                                                key={path}
+                                                to={path}
+                                                end={path === '/marketing'}
+                                                onClick={handleNavClick}
+                                                title={!sidebarOpen ? label : undefined}
+                                                className={({ isActive }) =>
+                                                    `flex items-center gap-2.5 px-3 py-1.5 rounded-lg transition-all duration-150 group ${
+                                                        isActive
+                                                            ? 'bg-[#0C8CE9] text-white shadow-sm font-semibold'
+                                                            : 'text-gray-400 hover:bg-[#2C2C2C] hover:text-white'
+                                                    }`
+                                                }
+                                            >
+                                                <Icon className="w-4 h-4 shrink-0" />
+                                                {sidebarOpen && <span className="text-xs font-medium truncate">{label}</span>}
+                                            </NavLink>
+                                        ))}
+                                    </div>
+                                )}
                             </div>
-                        </div>
-                    ))}
+                        );
+                    })}
                 </nav>
 
                 {/* User Profile */}
@@ -346,20 +351,22 @@ const AppLayout: React.FC = () => {
                         <img
                             src={user?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(user?.fullName || 'U')}&background=0C8CE9&color=fff`}
                             alt={user?.fullName || 'User'}
-                            className="w-8 h-8 rounded-full border border-gray-600/40"
+                            className="w-8 h-8 rounded-full border border-gray-600/40 shrink-0"
                         />
                         {sidebarOpen && (
                             <div className="flex-1 min-w-0">
                                 <p className="text-xs font-bold text-gray-200 truncate">
-                                    {user?.fullName}
+                                    {user?.fullName || 'User'}
                                 </p>
-                                <p className="text-[10px] text-gray-500 font-bold uppercase tracking-wide truncate">{user?.plan} Plan</p>
+                                <p className="text-[10px] text-gray-500 font-bold uppercase tracking-wide truncate">
+                                    {user?.plan || 'free'} Plan
+                                </p>
                             </div>
                         )}
                         {sidebarOpen && (
                             <button
                                 onClick={handleLogout}
-                                className="p-1 hover:bg-[#2C2C2C] rounded text-gray-400 hover:text-red-400 transition-colors"
+                                className="p-1.5 hover:bg-[#2C2C2C] rounded text-gray-400 hover:text-red-400 transition-colors"
                                 title="Logout"
                             >
                                 <LogOut className="w-3.5 h-3.5" />
@@ -370,128 +377,44 @@ const AppLayout: React.FC = () => {
             </aside>
 
             {/* Main Content */}
-            <div className="flex-1 flex flex-col overflow-hidden">
-                {/* Top Navbar styled as Figma Toolbar */}
+            <div className="flex-1 flex flex-col overflow-hidden min-w-0">
+                {/* Clean Top Navbar */}
                 <header className="bg-[#2C2C2C] border-b border-[#1E1E1E] px-4 py-2 flex items-center justify-between h-[57px] shrink-0 text-white z-10">
-                    
-                    {/* Left: Document Name Selector */}
-                    <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-3 min-w-0">
                         <button
                             onClick={() => setSidebarOpen(!sidebarOpen)}
                             className="p-1.5 rounded-lg hover:bg-[#3C3C3C] text-gray-300 transition-colors"
+                            aria-label="Toggle navigation"
                         >
                             <Menu className="w-4 h-4" />
                         </button>
-                        
-                        <div className="flex items-center gap-1.5 text-xs font-bold select-none">
-                            <span className="text-gray-400">SocialPulse</span>
-                            <span className="text-gray-600 font-normal">/</span>
-                            <span className="text-gray-200 hover:bg-[#3C3C3C] px-2 py-1 rounded cursor-pointer flex items-center gap-1 transition-colors">
-                                {allNavItems.find(item => window.location.pathname.startsWith(item.path))?.label || 'Editor'}
-                                <span className="text-[8px] text-gray-500 font-normal">▼</span>
+
+                        <div className="flex items-center gap-1.5 text-xs font-bold truncate">
+                            <span className="text-gray-400 hidden sm:inline">
+                                {brand.brandName || 'SocialPulse'}
                             </span>
+                            <span className="text-gray-600 font-normal hidden sm:inline">/</span>
+                            <span className="text-gray-100 truncate">{currentPageLabel}</span>
                         </div>
                     </div>
 
-                    {/* Center: Figma Tools Bar */}
-                    <div className="hidden md:flex items-center bg-[#1E1E1E] rounded-lg p-1 border border-[#3C3C3C] gap-0.5">
-                        <button className="p-1.5 bg-[#0C8CE9] text-white rounded-md shadow-sm shadow-[#0C8CE9]/40" title="Move Tool (V)">
-                            <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M3 2v10.5l3.2-3.2 2.3 5.3 1.8-.8-2.3-5.3h4L3 2z"/></svg>
-                        </button>
-                        <div className="w-[1px] h-4 bg-[#3C3C3C] mx-1" />
-                        <button className="p-1.5 text-gray-300 hover:text-white hover:bg-[#3C3C3C] rounded-md transition-colors" title="Select (V)">
-                            <MousePointer className="w-3.5 h-3.5" />
-                        </button>
-                        <button className="p-1.5 text-gray-300 hover:text-white hover:bg-[#3C3C3C] rounded-md transition-colors cursor-not-allowed" title="Frame Tool (F)" disabled>
-                            <LayoutDashboard className="w-3.5 h-3.5" />
-                        </button>
-                        <button className="p-1.5 text-gray-300 hover:text-white hover:bg-[#3C3C3C] rounded-md transition-colors cursor-not-allowed" title="Text Tool (T)" disabled>
-                            <span className="font-serif font-black text-sm leading-none">T</span>
-                        </button>
-                        <button className="p-1.5 text-gray-300 hover:text-white hover:bg-[#3C3C3C] rounded-md transition-colors cursor-not-allowed" title="Hand Tool (H)" disabled>
-                            <Hand className="w-3.5 h-3.5" />
-                        </button>
-                    </div>
-
-                    {/* Right: Sharing */}
-                    <div className="flex items-center gap-3">
-                        <div className="h-4 w-[1px] bg-gray-700" />
-                        
+                    <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
                         <WorkspaceSwitcher />
                         <NotificationBell />
-                        
-                        <button
-                            onClick={() => setMultiplayerActive(prev => !prev)}
-                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all active:scale-[0.98] ${
-                                multiplayerActive
-                                    ? 'bg-emerald-600 text-white hover:bg-emerald-500 shadow-md shadow-emerald-600/20'
-                                    : 'bg-[#1E1E1E] border border-[#3C3C3C] text-gray-400 hover:text-white hover:bg-[#2C2C2C]'
-                            }`}
-                            title={multiplayerActive ? 'Multiplayer active' : 'Multiplayer paused'}
-                        >
-                            <div className={`w-2 h-2 rounded-full ${multiplayerActive ? 'bg-emerald-300 animate-pulse' : 'bg-gray-500'}`} />
-                            <span className="hidden sm:inline">Multiplayer</span>
-                        </button>
-
                         <button
                             onClick={() => navigate('/studio')}
-                            className="flex items-center gap-1 px-3 py-1.5 bg-[#8B5CF6] text-white rounded-lg text-xs font-extrabold hover:bg-opacity-95 shadow-md shadow-[#8B5CF6]/20 transition-all active:scale-[0.98]"
+                            className="flex items-center gap-1.5 px-3 py-1.5 bg-[#8B5CF6] text-white rounded-lg text-xs font-bold hover:bg-[#7C3AED] shadow-sm transition-all active:scale-[0.98]"
                         >
-                            <Share2 className="w-3.5 h-3.5" />
-                            Share
+                            <Plus className="w-3.5 h-3.5" />
+                            <span className="hidden sm:inline">New Post</span>
                         </button>
                     </div>
                 </header>
 
-                {/* Page Content */}
-                <main className="flex-1 overflow-y-auto p-6 relative">
-                    <Outlet />
+                {/* Page Content — keyed by activeId so switching workspaces refreshes data */}
+                <main className="flex-1 overflow-y-auto p-4 sm:p-6 relative">
+                    <Outlet key={activeId ?? 'default'} />
                 </main>
-            </div>
-
-            {/* Collaborative Cursors Overlay */}
-            <div className="absolute inset-0 pointer-events-none z-50 overflow-hidden">
-                {Object.values(displayCursors).map(cursor => (
-                    <div
-                        key={cursor.socketId}
-                        className="absolute transition-all duration-200 ease-out"
-                        style={{
-                            left: `${cursor.x}%`,
-                            top: `${cursor.y}%`,
-                            transform: 'translate(-2px, -2px)'
-                        }}
-                    >
-                        {/* Cursor Arrow */}
-                        <svg
-                            className="w-4 h-4 drop-shadow-md"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            xmlns="http://www.w3.org/2000/svg"
-                        >
-                            <path
-                                d="M4.5 3V17.5L8.5 13.5L13.5 21L16.5 19L11.5 12L17.5 11.5L4.5 3Z"
-                                fill={cursor.color}
-                                stroke="white"
-                                strokeWidth="2"
-                                strokeLinejoin="round"
-                            />
-                        </svg>
-                        {/* Name Tag */}
-                        <div
-                            className="ml-4 mt-1.5 px-2 py-0.5 rounded-md text-[9px] font-bold text-white shadow-md flex items-center gap-1 transition-all"
-                            style={{ backgroundColor: cursor.color }}
-                        >
-                            {cursor.avatar && (
-                                <img
-                                    src={cursor.avatar}
-                                    alt=""
-                                    className="w-3.5 h-3.5 rounded-full border border-white/40"
-                                />
-                            )}
-                            {cursor.fullName}
-                        </div>
-                    </div>
-                ))}
             </div>
         </div>
     );

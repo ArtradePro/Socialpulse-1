@@ -83,13 +83,13 @@ app.use(cors({
         // Allow requests with no origin (like mobile apps or curl)
         if (!origin) return callback(null, true);
         
-        // Allow TikTok Developer Portal & verification crawlers
-        if (origin.includes('tiktok.com')) {
+        // Allow official TikTok domains only (exact host match)
+        if (/^https:\/\/([a-z0-9-]+\.)?tiktok\.com$/i.test(origin)) {
             return callback(null, true);
         }
 
         const currentAllowed = EnvironmentConfig.getAllowedOrigins();
-        if (currentAllowed.some(o => origin === o || origin.startsWith(o))) {
+        if (currentAllowed.includes(origin)) {
             return callback(null, true);
         }
         
@@ -176,7 +176,11 @@ app.get(['/tiktokSPeuDMslyQzrG2do18LFBXIooga5xWGk.txt', '/tiktokSPeuDMsIyQzrG2do
 });
 
 app.get('/tiktok:token.txt', (req, res) => {
-    res.type('text/plain').send(`tiktok-developers-site-verification=${req.params.token}`);
+    const expected = process.env.TIKTOK_VERIFICATION_TOKEN;
+    if (!expected || req.params.token !== expected) {
+        return res.status(404).type('text/plain').send('Not found');
+    }
+    res.type('text/plain').send(`tiktok-developers-site-verification=${expected}`);
 });
 
 // Public legal pages for TikTok / Meta / Google Ads verification & crawlers

@@ -14,7 +14,7 @@ export const errorHandler = (
   const statusCode = err.statusCode || 500;
   const message = err.isOperational ? err.message : 'Internal server error';
 
-  if (process.env.NODE_ENV !== 'production') {
+  if (process.env.NODE_ENV !== 'production' || statusCode >= 500) {
     console.error('[Error]', err);
   }
 

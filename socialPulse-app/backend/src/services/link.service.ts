@@ -2,12 +2,23 @@ import crypto from 'crypto';
 import { db } from '../config/database';
 
 export class LinkService {
+    static isValidHttpUrl(urlStr: string): boolean {
+        try {
+            const parsed = new URL(urlStr);
+            return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+        } catch {
+            return false;
+        }
+    }
+
     /**
      * Shortens a URL and stores it in the database.
      * Returns the full shortened URL.
      */
     static async shorten(longUrl: string, workspaceId?: string): Promise<string> {
-        if (!longUrl) return '';
+        if (!longUrl || !this.isValidHttpUrl(longUrl)) {
+            throw new Error('Invalid URL: only http and https links are allowed');
+        }
 
         // Check if this URL is already shortened for this workspace
         const existing = await db.query(
@@ -45,7 +56,9 @@ export class LinkService {
             [shortCode]
         );
 
-        return rows.length > 0 ? rows[0].long_url : null;
+        const url = rows.length > 0 ? rows[0].long_url : null;
+        if (!url || !this.isValidHttpUrl(url)) return null;
+        return url;
     }
 
     private static buildShortUrl(code: string): string {

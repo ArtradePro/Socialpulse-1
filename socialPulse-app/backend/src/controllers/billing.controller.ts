@@ -190,7 +190,12 @@ export const handleStripeWebhook = async (req: Request, res: Response): Promise<
     let event: any;
 
     try {
-        event = getStripe().webhooks.constructEvent(req.body, sig, WEBHOOK_SECRET);
+        const payload = Buffer.isBuffer(req.body) ? req.body : (req as any).rawBody;
+        if (!payload) {
+            res.status(400).json({ message: 'Missing raw webhook payload' });
+            return;
+        }
+        event = getStripe().webhooks.constructEvent(payload, sig, WEBHOOK_SECRET);
     } catch (err: any) {
         res.status(400).json({ message: `Webhook signature failed: ${err.message}` });
         return;

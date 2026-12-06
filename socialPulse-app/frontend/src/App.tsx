@@ -43,7 +43,6 @@ const PublicStorefront = lazy(() => import('./pages/PublicStorefront').then(m =>
 const Ads              = lazy(() => import('./pages/Ads').then(m => ({ default: m.Ads })));
 const Marketing        = lazy(() => import('./pages/Marketing').then(m => ({ default: m.Marketing })));
 const Automations      = lazy(() => import('./pages/Automations').then(m => ({ default: m.Automations })));
-const MarketingPlans   = lazy(() => import('./pages/MarketingPlans').then(m => ({ default: m.MarketingPlans })));
 const LeadScraper      = lazy(() => import('./pages/LeadScraper').then(m => ({ default: m.LeadScraper })));
 const ApprovalPortal   = lazy(() => import('./pages/ApprovalPortal').then(m => ({ default: m.ApprovalPortal })));
 
@@ -105,11 +104,11 @@ const App: React.FC = () => {
                             <Route path="marketing"    element={<Marketing />} />
                             <Route path="marketing/scraper"     element={<LeadScraper />} />
                             <Route path="marketing/automations" element={<Automations />} />
-                            <Route path="marketing/plans"       element={<MarketingPlans />} />
+                            <Route path="marketing/plans"       element={<Navigate to="/billing" replace />} />
                         </Route>
 
                         {/* Catch-all route */}
-                        <Route path="*" element={<Navigate to="/login" replace />} />
+                        <Route path="*" element={<Navigate to="/dashboard" replace />} />
                     </Routes>
                 </Suspense>
             </Router>

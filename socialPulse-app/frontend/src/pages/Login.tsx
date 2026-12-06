@@ -16,6 +16,10 @@ export const Login = () => {
   const dispatch = useDispatch<AppDispatch>();
   const [searchParams] = useSearchParams();
   const [oauthError, setOauthError] = useState<string | null>(null);
+  const [showForgot, setShowForgot] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotStatus, setForgotStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [forgotLoading, setForgotLoading] = useState(false);
   const { register, handleSubmit, formState: { errors } } = useForm<FormData>();
 
   // Handle Google OAuth redirect: /login?token=XXX or /login?error=google_failed
@@ -27,13 +31,14 @@ export const Login = () => {
       localStorage.setItem('accessToken', token);
       // Fetch user profile then redirect to dashboard
       api.get('/auth/profile').then(({ data }) => {
+        const raw = data?.user || data;
         dispatch(setUser({
-          id: data.id,
-          email: data.email,
-          fullName: data.fullName || data.full_name,
-          avatar: data.avatar_url,
-          plan: data.plan ?? 'free',
-          aiCredits: data.ai_credits ?? 0,
+          id: raw.id,
+          email: raw.email,
+          fullName: raw.fullName || raw.full_name || 'User',
+          avatar: raw.avatar || raw.avatar_url,
+          plan: raw.plan ?? 'free',
+          aiCredits: raw.aiCredits ?? raw.ai_credits ?? 0,
         }));
         navigate('/dashboard', { replace: true });
       }).catch(() => {
@@ -48,6 +53,21 @@ export const Login = () => {
   const onSubmit = async (data: FormData) => {
     const result = await login(data.email, data.password);
     if (!('error' in result)) navigate('/dashboard');
+  };
+
+  const handleForgotSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!forgotEmail.trim()) return;
+    setForgotLoading(true);
+    setForgotStatus(null);
+    try {
+      await api.post('/auth/forgot-password', { email: forgotEmail.trim() });
+      setForgotStatus({ type: 'success', text: 'If an account exists for that email, a password reset link has been sent.' });
+    } catch {
+      setForgotStatus({ type: 'error', text: 'Could not send reset email. Please try again.' });
+    } finally {
+      setForgotLoading(false);
+    }
   };
 
   return (
@@ -67,7 +87,16 @@ export const Login = () => {
               {errors.email && <p className="text-xs text-red-500 mt-1">{errors.email.message}</p>}
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Password</label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-sm font-medium text-gray-700">Password</label>
+                <button
+                  type="button"
+                  onClick={() => { setShowForgot(prev => !prev); setForgotStatus(null); }}
+                  className="text-xs font-medium text-indigo-600 hover:underline"
+                >
+                  Forgot password?
+                </button>
+              </div>
               <input type="password" {...register('password', { required: 'Password is required' })}
                 className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500" />
               {errors.password && <p className="text-xs text-red-500 mt-1">{errors.password.message}</p>}
@@ -75,6 +104,26 @@ export const Login = () => {
             {(error || oauthError) && <p className="text-sm text-red-500">{oauthError || error}</p>}
             <Button type="submit" loading={loading} className="w-full">Sign in</Button>
           </form>
+
+          {showForgot && (
+            <form onSubmit={handleForgotSubmit} className="mt-4 p-4 rounded-xl bg-gray-50 border border-gray-200 space-y-3">
+              <p className="text-xs font-semibold text-gray-700">Reset your password</p>
+              <input
+                type="email"
+                required
+                value={forgotEmail}
+                onChange={e => setForgotEmail(e.target.value)}
+                placeholder="Enter your account email"
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              />
+              {forgotStatus && (
+                <p className={`text-xs ${forgotStatus.type === 'success' ? 'text-green-600' : 'text-red-500'}`}>
+                  {forgotStatus.text}
+                </p>
+              )}
+              <Button type="submit" loading={forgotLoading} className="w-full">Send reset link</Button>
+            </form>
+          )}
 
           <div className="mt-6">
             <div className="relative">

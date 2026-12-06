@@ -9,7 +9,6 @@ const ALLOWED_MIME: Record<string, string> = {
     'image/png':       'png',
     'image/gif':       'gif',
     'image/webp':      'webp',
-    'image/svg+xml':   'svg',
     'video/mp4':       'mp4',
     'video/quicktime': 'mov',
     'video/webm':      'webm',
@@ -32,7 +31,7 @@ const fileFilter = (_req: Request, file: Express.Multer.File, cb: FileFilterCall
  */
 const multerInstance = multer({
     storage:  multer.memoryStorage(),
-    limits:   { fileSize: 500 * 1024 * 1024 },   // 500 MB absolute roof
+    limits:   { fileSize: 100 * 1024 * 1024, files: 10 },   // 100 MB per file cap
     fileFilter,
 });
 

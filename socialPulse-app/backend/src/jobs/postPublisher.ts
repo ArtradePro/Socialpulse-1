@@ -41,11 +41,19 @@ export const initScheduler = () => {
 
             for (const platform of postData.platforms) {
                 try {
-                    const account = await db.query(
-                        `SELECT * FROM social_accounts
-                         WHERE user_id = $1 AND platform = $2 AND is_active = true`,
-                        [postData.user_id, platform]
-                    );
+                    const account = postData.workspace_id
+                        ? await db.query(
+                            `SELECT * FROM social_accounts
+                             WHERE workspace_id = $1 AND platform = $2 AND is_active = true
+                             LIMIT 1`,
+                            [postData.workspace_id, platform]
+                        )
+                        : await db.query(
+                            `SELECT * FROM social_accounts
+                             WHERE user_id = $1 AND platform = $2 AND is_active = true
+                             LIMIT 1`,
+                            [postData.user_id, platform]
+                        );
 
                     if (!account.rows[0]) {
                         results[platform] = { success: false, error: 'Account not connected' };
