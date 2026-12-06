@@ -1,17 +1,20 @@
 import { Router } from 'express';
 import { createPost, getPosts, getPost, updatePost, deletePost, publishNow, bulkCreatePosts } from '../controllers/post.controller';
 import { authenticate } from '../middleware/auth.middleware';
+import { resolveWorkspace } from '../middleware/workspace.middleware';
 import { upload } from '../middleware/upload.middleware';
 import { checkPostLimit } from '../middleware/planEnforcement.middleware';
 
 const router = Router();
 
-router.get('/',              authenticate, getPosts);
-router.post('/bulk',         authenticate, bulkCreatePosts);
-router.post('/',             authenticate, checkPostLimit, upload.array('media', 10), createPost);
-router.get('/:id',           authenticate, getPost);
-router.patch('/:id',         authenticate, updatePost);
-router.delete('/:id',        authenticate, deletePost);
-router.post('/:id/publish',  authenticate, publishNow);
+router.use(authenticate, resolveWorkspace);
+
+router.get('/',              getPosts);
+router.post('/bulk',         bulkCreatePosts);
+router.post('/',             checkPostLimit, upload.array('media', 10), createPost);
+router.get('/:id',           getPost);
+router.patch('/:id',         updatePost);
+router.delete('/:id',        deletePost);
+router.post('/:id/publish',  publishNow);
 
 export default router;

@@ -43,11 +43,17 @@ export const configurePassport = () => {
                 );
                 user = newUsers[0];
 
-                // Create initial workspace
-                const workspaceId = uuidv4(); // id is likely uuid in workspaces too
+                // Create initial workspace and owner membership
+                const workspaceId = uuidv4();
                 await pool.query(
                     'INSERT INTO workspaces (id, name, owner_id) VALUES ($1, $2, $3)',
                     [workspaceId, `${profile.displayName}'s Workspace`, user.id]
+                );
+                await pool.query(
+                    `INSERT INTO workspace_members (workspace_id, user_id, role)
+                     VALUES ($1, $2, 'owner')
+                     ON CONFLICT (workspace_id, user_id) DO NOTHING`,
+                    [workspaceId, user.id]
                 );
             }
 

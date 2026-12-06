@@ -301,6 +301,13 @@ export const updateMemberRole = async (req: Request, res: Response): Promise<voi
     if (!['admin', 'member', 'viewer'].includes(role)) { res.status(400).json({ message: 'Invalid role' }); return; }
 
     try {
+        const { rows: target } = await db.query(
+            'SELECT role FROM workspace_members WHERE workspace_id = $1 AND user_id = $2 LIMIT 1',
+            [wid, userId]
+        );
+        if (!target[0]) { res.status(404).json({ message: 'Member not found' }); return; }
+        if (target[0].role === 'owner') { res.status(403).json({ message: 'Cannot change workspace owner role' }); return; }
+
         await db.query(
             'UPDATE workspace_members SET role = $1 WHERE workspace_id = $2 AND user_id = $3',
             [role, wid, userId]

@@ -48,8 +48,17 @@ async function upsertAccount(
     extra?:         Record<string, unknown>,  // platform-specific extras (ig_user_id, etc.)
     workspaceId?:   string
 ): Promise<void> {
-    let targetWorkspaceId = workspaceId || null;
-    if (!targetWorkspaceId) {
+    let targetWorkspaceId: string | null = null;
+    if (workspaceId) {
+        const { rows: membership } = await db.query(
+            `SELECT workspace_id FROM workspace_members WHERE workspace_id = $1 AND user_id = $2 LIMIT 1`,
+            [workspaceId, userId]
+        );
+        if (!membership[0]) {
+            throw new Error('Unauthorized workspace for OAuth account linking');
+        }
+        targetWorkspaceId = membership[0].workspace_id;
+    } else {
         const { rows } = await db.query(
             `SELECT workspace_id FROM workspace_members WHERE user_id = $1 ORDER BY created_at ASC LIMIT 1`,
             [userId]

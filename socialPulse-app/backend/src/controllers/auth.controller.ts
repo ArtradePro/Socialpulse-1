@@ -78,10 +78,13 @@ export const register = async (req: Request, res: Response) => {
 export const login = async (req: Request, res: Response) => {
     try {
         const { email, password } = req.body;
+        if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password) {
+            return res.status(400).json({ message: 'Email and password are required' });
+        }
 
         const result = await db.query(
             'SELECT * FROM users WHERE email = $1',
-            [email]
+            [email.trim()]
         );
 
         if (result.rows.length === 0) {

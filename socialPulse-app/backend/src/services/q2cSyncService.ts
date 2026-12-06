@@ -25,7 +25,11 @@ export class Q2CSyncService {
     }
 
     private static getWebhookSecret(): string {
-        return process.env.WEBHOOK_SECRET || 'QwaszX!@#1939S';
+        const secret = process.env.Q2C_WEBHOOK_SECRET || process.env.WEBHOOK_SECRET;
+        if (!secret) {
+            throw new Error('Q2C_WEBHOOK_SECRET or WEBHOOK_SECRET environment variable is not configured');
+        }
+        return secret;
     }
 
     /**

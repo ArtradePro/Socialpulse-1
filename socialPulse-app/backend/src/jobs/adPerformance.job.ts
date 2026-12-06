@@ -3,6 +3,11 @@ import { db } from '../config/database';
 import { adAutoPilotService } from '../services/adAutoPilot.service';
 
 export const initAdPerformanceJob = (): void => {
+    if (process.env.ENABLE_DEMO_SIMULATORS !== 'true') {
+        console.log('Ad performance simulator disabled (set ENABLE_DEMO_SIMULATORS=true to enable)');
+        return;
+    }
+
     // Run every 1 minute to simulate real-time ad performance updates for active campaigns
     cron.schedule('*/1 * * * *', async () => {
         try {

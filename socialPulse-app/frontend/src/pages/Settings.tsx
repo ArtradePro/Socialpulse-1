@@ -30,8 +30,9 @@ function getToken(): string | null {
 
 function oauthUrl(platform: string, workspaceId?: string | null): string {
     const token = getToken();
+    const base = ((import.meta.env.VITE_API_URL as string | undefined) || '/api').replace(/\/$/, '');
     const wsParam = workspaceId ? `&workspaceId=${encodeURIComponent(workspaceId)}` : '';
-    return `/api/oauth/${platform}/connect${token ? `?token=${token}${wsParam}` : ''}`;
+    return `${base}/oauth/${platform}/connect${token ? `?token=${encodeURIComponent(token)}${wsParam}` : ''}`;
 }
 
 // ─── Sub-components ──────────────────────────────────────────────────────────

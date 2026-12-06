@@ -266,7 +266,11 @@ export const StorageService = {
      * Upload a file buffer.  Provider chosen via STORAGE_PROVIDER env var.
      */
     async upload(input: UploadInput): Promise<UploadResult> {
-        if (process.env.NODE_ENV === 'test' || (!process.env.CLOUDINARY_CLOUD_NAME && !process.env.AWS_ACCESS_KEY_ID)) {
+        const hasCloudProvider = Boolean(process.env.CLOUDINARY_CLOUD_NAME || process.env.AWS_ACCESS_KEY_ID);
+        if (process.env.NODE_ENV === 'production' && !hasCloudProvider) {
+            throw new Error('Media storage provider (Cloudinary or AWS S3) is not configured');
+        }
+        if (process.env.NODE_ENV === 'test' || !hasCloudProvider) {
             return {
                 provider: 'cloudinary',
                 providerId: `mock_media_${Date.now()}`,
