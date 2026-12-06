@@ -40,7 +40,12 @@ router.get('/notification-prefs',      authenticate, getNotificationPrefs);
 router.patch('/notification-prefs',    authenticate, updateNotificationPrefs);
 
 // Google OAuth
-router.get('/google', passport.authenticate('google', { scope: ['profile', 'email'] }));
+router.get('/google', (req, res, next) => {
+    if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) {
+        return res.redirect(`${process.env.CLIENT_URL || ''}/login?error=google_failed`);
+    }
+    return passport.authenticate('google', { scope: ['profile', 'email'] })(req, res, next);
+});
 
 router.get('/google/callback', 
     passport.authenticate('google', { session: false, failureRedirect: `${process.env.CLIENT_URL}/login?error=google_failed` }),
