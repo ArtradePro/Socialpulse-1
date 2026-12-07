@@ -50,7 +50,13 @@ const workspaceSlice = createSlice({
                     state.activeId = action.payload[0].id;
                     state.currentWorkspace = action.payload[0];
                     localStorage.setItem('activeWorkspaceId', action.payload[0].id);
+                } else {
+                    state.currentWorkspace = action.payload.find(w => w.id === state.activeId) || action.payload[0];
                 }
+            } else {
+                state.activeId = null;
+                state.currentWorkspace = null;
+                localStorage.removeItem('activeWorkspaceId');
             }
         },
         switchWorkspace: (state, action: PayloadAction<string>) => {
