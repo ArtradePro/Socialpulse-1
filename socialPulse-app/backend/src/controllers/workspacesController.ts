@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import crypto from 'crypto';
 import { db } from '../config/database';
 import { getPlan, PlanId } from '../config/plans';
+import { ensureDefaultWorkspace } from '../middleware/workspace.middleware';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -30,15 +31,20 @@ function assertMembership(req: Request, res: Response): string | null {
 export const listWorkspaces = async (req: Request, res: Response): Promise<void> => {
     try {
         const userId = req.user!.userId;
-        const { rows } = await db.query(
-            `SELECT w.*, wm.role,
+        const query = `SELECT w.*, wm.role,
                     (SELECT COUNT(*)::int FROM workspace_members wm2 WHERE wm2.workspace_id = w.id) AS member_count
              FROM workspaces w
              JOIN workspace_members wm ON wm.workspace_id = w.id
              WHERE wm.user_id = $1
-             ORDER BY w.created_at ASC`,
-            [userId]
-        );
+             ORDER BY w.created_at ASC`;
+
+        let { rows } = await db.query(query, [userId]);
+
+        if (rows.length === 0) {
+            await ensureDefaultWorkspace(userId);
+            ({ rows } = await db.query(query, [userId]));
+        }
+
         res.json(rows);
     } catch (err) {
         console.error('[Workspaces] listWorkspaces:', err);
@@ -301,6 +307,13 @@ export const updateMemberRole = async (req: Request, res: Response): Promise<voi
     if (!['admin', 'member', 'viewer'].includes(role)) { res.status(400).json({ message: 'Invalid role' }); return; }
 
     try {
+        const { rows: target } = await db.query(
+            'SELECT role FROM workspace_members WHERE workspace_id = $1 AND user_id = $2 LIMIT 1',
+            [wid, userId]
+        );
+        if (!target[0]) { res.status(404).json({ message: 'Member not found' }); return; }
+        if (target[0].role === 'owner') { res.status(403).json({ message: 'Cannot change workspace owner role' }); return; }
+
         await db.query(
             'UPDATE workspace_members SET role = $1 WHERE workspace_id = $2 AND user_id = $3',
             [role, wid, userId]

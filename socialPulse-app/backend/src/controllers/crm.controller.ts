@@ -99,19 +99,21 @@ export const sendCustomerMessage = async (req: Request, res: Response): Promise<
             [id, message]
         );
 
-        // Simulate customer reply after 3 seconds
-        setTimeout(async () => {
-            try {
-                const randomReply = MOCK_REPLIES[Math.floor(Math.random() * MOCK_REPLIES.length)];
-                await db.query(
-                    `INSERT INTO customer_messages (customer_id, sender, message)
-                     VALUES ($1, 'CUSTOMER', $2)`,
-                    [id, randomReply]
-                );
-            } catch (err) {
-                console.error('[CRM] Simulated response insertion failed:', err);
-            }
-        }, 3000);
+        // Simulate customer reply only when demo simulators are explicitly enabled
+        if (process.env.ENABLE_DEMO_SIMULATORS === 'true') {
+            setTimeout(async () => {
+                try {
+                    const randomReply = MOCK_REPLIES[Math.floor(Math.random() * MOCK_REPLIES.length)];
+                    await db.query(
+                        `INSERT INTO customer_messages (customer_id, sender, message)
+                         VALUES ($1, 'CUSTOMER', $2)`,
+                        [id, randomReply]
+                    );
+                } catch (err) {
+                    console.error('[CRM] Simulated response insertion failed:', err);
+                }
+            }, 3000);
+        }
 
         res.status(201).json(userMsg[0]);
     } catch (err) {

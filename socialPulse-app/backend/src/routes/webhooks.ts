@@ -35,7 +35,7 @@ function isValidWebhookAuth(req: Request): boolean {
         } catch {}
     }
 
-    if (process.env.ALLOW_UNAUTHENTICATED_WEBHOOKS === 'true' && !providedSecret && !providedSig) {
+    if (process.env.NODE_ENV !== 'production' && process.env.ALLOW_UNAUTHENTICATED_WEBHOOKS === 'true' && !providedSecret && !providedSig) {
         console.warn('[Webhook] ALLOW_UNAUTHENTICATED_WEBHOOKS=true: Accepting unauthenticated webhook (dev only)');
         return true;
     }
@@ -105,10 +105,9 @@ router.post('/contract-signed', async (req: Request, res: Response): Promise<voi
  * Handles TikTok event subscriptions & webhook challenge verification.
  */
 router.all('/tiktok', (req: Request, res: Response): void => {
-    console.log('[TikTok Webhook] Event received:', req.body);
     const challenge = req.query.challenge || req.body?.challenge;
-    if (challenge) {
-        res.status(200).send(challenge);
+    if (challenge !== undefined && challenge !== null) {
+        res.type('text/plain').status(200).send(String(challenge));
         return;
     }
     res.status(200).json({ received: true, timestamp: new Date().toISOString() });

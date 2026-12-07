@@ -71,16 +71,15 @@ export const Home: React.FC = () => {
         </div>
       </section>
 
-      {/* Social Proof */}
+      {/* Platform Highlights */}
       <section className="py-10 border-y border-white/5 bg-slate-900/50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <p className="text-sm font-medium text-slate-500 mb-6 uppercase tracking-wider">Trusted by innovative teams worldwide</p>
-          <div className="flex flex-wrap justify-center items-center gap-8 md:gap-16 opacity-50 grayscale">
-            {/* Placeholder Logos */}
-            <div className="flex items-center gap-2 text-xl font-bold"><Zap className="w-6 h-6"/> Stark Ind.</div>
-            <div className="flex items-center gap-2 text-xl font-bold"><TrendingUp className="w-6 h-6"/> Acme Corp</div>
-            <div className="flex items-center gap-2 text-xl font-bold"><Shield className="w-6 h-6"/> Globex</div>
-            <div className="flex items-center gap-2 text-xl font-bold"><Bot className="w-6 h-6"/> Initech</div>
+          <p className="text-sm font-medium text-slate-500 mb-6 uppercase tracking-wider">Everything you need in one workspace</p>
+          <div className="flex flex-wrap justify-center items-center gap-8 md:gap-14 text-slate-300">
+            <div className="flex items-center gap-2 text-base font-semibold"><Zap className="w-5 h-5 text-indigo-400"/> Multi-Platform Scheduling</div>
+            <div className="flex items-center gap-2 text-base font-semibold"><Bot className="w-5 h-5 text-purple-400"/> Gemini AI Copy & Visuals</div>
+            <div className="flex items-center gap-2 text-base font-semibold"><TrendingUp className="w-5 h-5 text-emerald-400"/> Real-Time Analytics</div>
+            <div className="flex items-center gap-2 text-base font-semibold"><Shield className="w-5 h-5 text-sky-400"/> Brand Workspaces</div>
           </div>
         </div>
       </section>
