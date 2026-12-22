@@ -10,7 +10,7 @@ import { PlatformIcon } from '../components/common/BrandIcons';
 import toast from 'react-hot-toast';
 import api from '../services/api';
 import MediaPicker from '../components/media/MediaPicker';
-import { MediaFile } from '../services/media.service';
+import MediaService, { MediaFile } from '../services/media.service';
 import { ProductPicker } from '../components/ecommerce/ProductPicker';
 import { useBrand } from '../contexts/BrandContext';
 import { PostPreview } from '../components/studio/PostPreview';
@@ -167,11 +167,22 @@ export const ContentStudio: React.FC = () => {
         } catch { toast.error('Failed to generate hashtags'); }
     };
 
-    const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const files = Array.from(e.target.files || []);
-        if (files.length + mediaFiles.length > 4) { toast.error('Maximum 4 media files allowed'); return; }
-        setMediaFiles(prev => [...prev, ...files]);
-        setMediaUrls(prev => [...prev, ...files.map(f => URL.createObjectURL(f))]);
+        if (files.length === 0) return;
+        if (files.length + mediaUrls.length > 4) { toast.error('Maximum 4 media files allowed'); return; }
+        const toastId = toast.loading(`Uploading ${files.length} file${files.length > 1 ? 's' : ''}...`);
+        try {
+            const uploaded = await MediaService.upload(files, 'posts');
+            const uploadedUrls = uploaded.map(f => f.url).filter(Boolean);
+            setMediaFiles(prev => [...prev, ...files]);
+            setMediaUrls(prev => [...prev, ...uploadedUrls]);
+            toast.success('Media uploaded!', { id: toastId });
+        } catch (err: any) {
+            toast.error(err?.response?.data?.message || 'Failed to upload media', { id: toastId });
+        } finally {
+            e.target.value = '';
+        }
     };
 
     const removeMedia = (i: number) => {
@@ -217,10 +228,14 @@ export const ContentStudio: React.FC = () => {
         if (action === 'schedule' && !scheduledAt) { toast.error('Please set a schedule time'); return; }
         action === 'draft' ? setIsSaving(true) : setIsPublishing(true);
         try {
+            const cleanMediaUrls = mediaUrls.filter(u => u && !u.startsWith('blob:'));
+            const isoScheduledAt = action === 'schedule' && scheduledAt ? new Date(scheduledAt).toISOString() : null;
             const res = await api.post('/posts', {
                 content: `${content}\n\n`.trim(),
-                platforms: selectedPlatforms, hashtags: hashtags, mediaUrls: mediaUrls,
-                scheduledAt: action === 'schedule' ? scheduledAt : null,
+                platforms: selectedPlatforms,
+                hashtags: hashtags,
+                mediaUrls: JSON.stringify(cleanMediaUrls),
+                scheduledAt: isoScheduledAt,
                 publishNow: action === 'publish',
                 aiGenerated: activeTab === 'ai',
                 campaignId: campaignId || null,
@@ -312,14 +327,21 @@ export const ContentStudio: React.FC = () => {
                                 )}
                                 {mediaUrls.length > 0 && (
                                     <div className="grid grid-cols-4 gap-2 mt-3">
-                                        {mediaUrls.map((url, i) => (
-                                            <div key={i} className="relative rounded-lg overflow-hidden aspect-square">
-                                                <img src={url} alt="" className="w-full h-full object-cover" />
-                                                <button onClick={() => removeMedia(i)} className="absolute top-1 right-1 w-5 h-5 bg-black/50 text-white rounded-full flex items-center justify-center">
-                                                    <X className="w-3 h-3" />
-                                                </button>
-                                            </div>
-                                        ))}
+                                        {mediaUrls.map((url, i) => {
+                                            const isVideo = /\.(mp4|mov|webm|m4v)(\?.*)?$/i.test(url) || url.includes('/video/upload/');
+                                            return (
+                                                <div key={i} className="relative rounded-lg overflow-hidden aspect-square bg-black">
+                                                    {isVideo ? (
+                                                        <video src={url} className="w-full h-full object-cover" muted playsInline preload="metadata" />
+                                                    ) : (
+                                                        <img src={url} alt="" className="w-full h-full object-cover" />
+                                                    )}
+                                                    <button onClick={() => removeMedia(i)} className="absolute top-1 right-1 w-5 h-5 bg-black/50 text-white rounded-full flex items-center justify-center">
+                                                        <X className="w-3 h-3" />
+                                                    </button>
+                                                </div>
+                                            );
+                                        })}
                                     </div>
                                 )}
                                 <div className='flex items-center justify-between mt-4 pt-3 border-t border-gray-100'>
