@@ -29,12 +29,19 @@ export const createPost = async (req: Request, res: Response) => {
 
         // Upload any attached files to cloud storage; fall back to URLs sent in body
         let mediaUrls: string[] = [];
-        if (req.body.mediaUrls) {
-            try {
-                const parsed = JSON.parse(req.body.mediaUrls);
-                if (Array.isArray(parsed)) mediaUrls = parsed;
-            } catch {
-                // ignore malformed mediaUrls, fall back to empty array
+        const rawMedia = req.body.mediaUrls ?? req.body.media_urls;
+        if (rawMedia) {
+            if (Array.isArray(rawMedia)) {
+                mediaUrls = rawMedia.filter((u: unknown): u is string => typeof u === 'string' && u.length > 0 && !u.startsWith('blob:'));
+            } else if (typeof rawMedia === 'string') {
+                try {
+                    const parsed = JSON.parse(rawMedia);
+                    if (Array.isArray(parsed)) {
+                        mediaUrls = parsed.filter((u: unknown): u is string => typeof u === 'string' && u.length > 0 && !u.startsWith('blob:'));
+                    }
+                } catch {
+                    if (rawMedia.startsWith('http')) mediaUrls = [rawMedia];
+                }
             }
         }
         if (req.files && Array.isArray(req.files) && req.files.length > 0) {
