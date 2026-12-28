@@ -99,10 +99,10 @@ app.use(cors({
     credentials: true,
 }));
 
-// Rate limit: 3000 requests per 15 minutes per IP (~200/min — generous for SPAs).
+// Rate limit: 3000 requests per 15 minutes per IP on /api routes (~200/min — generous for SPAs).
 // Auth endpoints get a tighter limit via nginx (30r/m) on top of this.
 if (process.env.NODE_ENV !== 'test' && process.env.NODE_ENV !== 'development') {
-    app.use(rateLimit({
+    app.use('/api', rateLimit({
         windowMs: 15 * 60 * 1000,
         max: 3000,
         standardHeaders: true,   // sends RateLimit-* headers so clients know their status
