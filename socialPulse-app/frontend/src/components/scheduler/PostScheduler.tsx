@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { usePosts } from '../../hooks/usePosts';
+import { socialService } from '../../services/socialService';
 import api from '../../services/api';
 import { RecurrenceFrequency } from '../../store/postsSlice';
 import { PlatformIcon } from '../common/BrandIcons';
-import { Clock, Calendar, Send, Sparkles, Loader2, Repeat, Check } from 'lucide-react';
+import { Clock, Calendar, Send, Sparkles, Loader2, Repeat, Check, AlertTriangle } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 const PLATFORMS = [
@@ -21,6 +23,8 @@ const DAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 export const PostScheduler = () => {
   const { posts, fetchPosts } = usePosts();
   const [selectedPost, setSelectedPost] = useState('');
+  const [connectedPlatforms, setConnectedPlatforms] = useState<string[]>([]);
+  const [accountsLoaded, setAccountsLoaded] = useState(false);
   const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>(['instagram', 'facebook']);
   const [scheduledAt, setScheduledAt] = useState('');
   const [isRecurring, setIsRecurring] = useState(false);
@@ -31,8 +35,44 @@ export const PostScheduler = () => {
   const [endsAt, setEndsAt] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const draftPosts = posts.filter(p => p.status === 'draft');
-  const allSelected = selectedPlatforms.length === PLATFORMS.length;
+  useEffect(() => {
+    let cancelled = false;
+    socialService
+      .getAccounts()
+      .then((accounts) => {
+        if (cancelled) return;
+        const active = Array.from(
+          new Set(
+            (accounts || [])
+              .filter((a) => a.is_active !== false)
+              .map((a) => a.platform.toLowerCase())
+          )
+        );
+        setConnectedPlatforms(active);
+        setAccountsLoaded(true);
+        if (active.length > 0) {
+          setSelectedPlatforms(active.filter((p) => (PLATFORMS as readonly string[]).includes(p)));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setAccountsLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const draftPosts = posts.filter((p) => p.status === 'draft');
+  const connectedSet = new Set(connectedPlatforms);
+  const disconnectedSelected = accountsLoaded
+    ? selectedPlatforms.filter((p) => !connectedSet.has(p))
+    : [];
+
+  const selectAllTargets = connectedPlatforms.length > 0
+    ? connectedPlatforms.filter((p) => (PLATFORMS as readonly string[]).includes(p))
+    : [...PLATFORMS];
+  const allTargetsSelected =
+    selectAllTargets.length > 0 && selectAllTargets.every((p) => selectedPlatforms.includes(p));
 
   const handleSelectDraft = (draftId: string) => {
     setSelectedPost(draftId);
@@ -54,7 +94,7 @@ export const PostScheduler = () => {
   };
 
   const toggleSelectAll = () => {
-    setSelectedPlatforms(allSelected ? [] : [...PLATFORMS]);
+    setSelectedPlatforms(allTargetsSelected ? [] : [...selectAllTargets]);
   };
 
   const toggleDay = (day: number) => {
@@ -137,44 +177,92 @@ export const PostScheduler = () => {
 
         <div>
           <div className="flex items-center justify-between mb-2 px-1">
-            <label className="text-[10px] uppercase font-black tracking-widest text-gray-400">
-              Target Platforms ({selectedPlatforms.length})
+            <label className="text-[10px] uppercase font-black tracking-widest text-gray-400 flex items-center gap-2">
+              <span>Target Platforms ({selectedPlatforms.length})</span>
+              {accountsLoaded && (
+                <span className="inline-flex items-center gap-1 text-emerald-600 normal-case tracking-normal font-bold">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
+                  {connectedPlatforms.length} connected
+                </span>
+              )}
             </label>
             <button
               type="button"
               onClick={toggleSelectAll}
               className="text-[10px] font-black uppercase tracking-wider text-indigo-600 hover:text-indigo-800 transition-colors"
             >
-              {allSelected ? 'Clear All' : 'Select All'}
+              {allTargetsSelected
+                ? 'Clear All'
+                : connectedPlatforms.length > 0
+                  ? 'Select Connected'
+                  : 'Select All'}
             </button>
           </div>
           <div className="grid grid-cols-4 gap-2">
             {PLATFORMS.map((p) => {
               const active = selectedPlatforms.includes(p);
+              const isConnected = connectedSet.has(p);
               return (
                 <button
                   key={p}
                   type="button"
                   onClick={() => togglePlatform(p)}
+                  title={
+                    !accountsLoaded
+                      ? p
+                      : isConnected
+                        ? `${p} — API connected`
+                        : `${p} — Not connected (connect in Settings)`
+                  }
                   className={`relative flex flex-col items-center gap-1.5 p-2.5 rounded-2xl border-2 transition-all group ${
                     active
-                      ? 'border-indigo-300 bg-indigo-50 shadow-sm scale-[1.02]'
-                      : 'border-gray-50 bg-gray-50 hover:border-gray-200 opacity-70 hover:opacity-100'
+                      ? isConnected || !accountsLoaded
+                        ? 'border-indigo-300 bg-indigo-50 shadow-sm scale-[1.02]'
+                        : 'border-amber-300 bg-amber-50/70 shadow-sm scale-[1.02]'
+                      : isConnected || !accountsLoaded
+                        ? 'border-gray-50 bg-gray-50 hover:border-gray-200 opacity-85 hover:opacity-100'
+                        : 'border-gray-100 bg-gray-50/60 hover:border-gray-200 opacity-45 hover:opacity-80 grayscale-[40%]'
                   }`}
                 >
+                  {accountsLoaded && (
+                    <span
+                      className={`absolute top-1.5 left-1.5 w-2.5 h-2.5 rounded-full ring-2 ring-white ${
+                        isConnected ? 'bg-emerald-500' : 'bg-gray-300'
+                      }`}
+                    />
+                  )}
                   {active && (
-                    <span className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-indigo-600 text-white flex items-center justify-center">
+                    <span className={`absolute top-1.5 right-1.5 w-4 h-4 rounded-full text-white flex items-center justify-center ${
+                      isConnected || !accountsLoaded ? 'bg-indigo-600' : 'bg-amber-500'
+                    }`}>
                       <Check className="w-2.5 h-2.5" />
                     </span>
                   )}
                   <PlatformIcon platform={p} size={22} />
-                  <span className={`text-[9px] font-black uppercase transition-colors ${active ? 'text-indigo-700' : 'text-gray-400'}`}>
+                  <span className={`text-[9px] font-black uppercase transition-colors ${
+                    active
+                      ? isConnected || !accountsLoaded ? 'text-indigo-700' : 'text-amber-700'
+                      : 'text-gray-400'
+                  }`}>
                     {p}
                   </span>
                 </button>
               );
             })}
           </div>
+
+          {disconnectedSelected.length > 0 && (
+            <div className="mt-2.5 flex items-start gap-2 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800">
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+              <p className="leading-snug">
+                <span className="font-bold capitalize">{disconnectedSelected.join(', ')}</span>{' '}
+                {disconnectedSelected.length === 1 ? 'is' : 'are'} not connected yet and will be skipped on publish.{' '}
+                <Link to="/settings" className="underline font-bold text-amber-900 hover:text-amber-700">
+                  Connect in Settings
+                </Link>
+              </p>
+            </div>
+          )}
         </div>
 
         <div>
