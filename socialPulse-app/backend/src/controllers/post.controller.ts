@@ -204,7 +204,7 @@ export const getPost = async (req: Request, res: Response): Promise<void> => {
 export const updatePost = async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
-        const { content, platforms, scheduledAt, hashtags, mediaUrls } = req.body;
+        const { content, platforms, scheduledAt, hashtags, mediaUrls, status } = req.body;
 
         const post = await db.query(
             'SELECT * FROM posts WHERE id = $1 AND user_id = $2',
@@ -222,6 +222,7 @@ export const updatePost = async (req: Request, res: Response) => {
         }
 
         const mediaUrlsJson = mediaUrls !== undefined ? JSON.stringify(mediaUrls) : undefined;
+        const allowedStatus = status === 'draft' || status === 'scheduled' ? status : null;
 
         const params = [
             content ?? null,
@@ -229,6 +230,7 @@ export const updatePost = async (req: Request, res: Response) => {
             scheduledAt ?? null,
             hashtags ?? null,
             mediaUrlsJson ?? null,
+            allowedStatus,
             id,
             req.user!.userId
         ];
@@ -240,12 +242,13 @@ export const updatePost = async (req: Request, res: Response) => {
                  scheduled_at = COALESCE($3, scheduled_at),
                  hashtags = COALESCE($4, hashtags),
                  media_urls = COALESCE($5, media_urls),
+                 status = COALESCE($6, status),
                  updated_at = NOW()
-             WHERE id = $6 AND user_id = $7
+             WHERE id = $7 AND user_id = $8
         `;
 
         if (req.workspaceId) {
-            queryStr += ' AND workspace_id = $8';
+            queryStr += ' AND workspace_id = $9';
             params.push(req.workspaceId);
         } else {
             queryStr += ' AND workspace_id IS NULL';
@@ -260,7 +263,12 @@ export const updatePost = async (req: Request, res: Response) => {
             return;
         }
 
-        res.json(result.rows[0]);
+        const updated = result.rows[0];
+        if (updated.status === 'scheduled' && updated.scheduled_at && !updated.recurrence_paused) {
+            await schedulePost(updated.id, new Date(updated.scheduled_at));
+        }
+
+        res.json(updated);
     } catch (error: any) {
         console.error('[updatePost] Error:', error.message, error.stack);
         res.status(500).json({ message: 'Failed to update post' });
@@ -494,6 +502,10 @@ export const updateRecurrence = async (req: Request, res: Response): Promise<voi
             ? 'scheduled'
             : existing.status;
 
+        const nextPlatforms = (Array.isArray(req.body.platforms) && req.body.platforms.length > 0)
+            ? req.body.platforms
+            : existing.platforms;
+
         const updatedRes = await db.query(
             `UPDATE posts
              SET is_recurring             = $1,
@@ -505,8 +517,9 @@ export const updateRecurrence = async (req: Request, res: Response): Promise<voi
                  recurrence_paused        = $7,
                  scheduled_at             = $8,
                  status                   = $9,
+                 platforms                = $10,
                  updated_at               = NOW()
-             WHERE id = $10 AND user_id = $11
+             WHERE id = $11 AND user_id = $12
              RETURNING *`,
             [
                 rec.isRecurring,
@@ -518,6 +531,7 @@ export const updateRecurrence = async (req: Request, res: Response): Promise<voi
                 rec.paused,
                 nextScheduledAt,
                 nextStatus,
+                nextPlatforms,
                 id,
                 userId,
             ]
