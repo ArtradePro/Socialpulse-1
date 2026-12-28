@@ -10,6 +10,7 @@ import { TikTokService } from '../services/tiktokService';
 import { EmailService } from '../services/email.service';
 import { NotificationService } from '../services/notification.service';
 import { triggerUserSync } from './analyticsSync';
+import { spawnNextRecurringPost } from '../services/recurrence.service';
 
 const postQueue = process.env.REDIS_URL
     ? new Bull('post-publishing', process.env.REDIS_URL)
@@ -36,6 +37,11 @@ export const initScheduler = () => {
 
             if (!post.rows[0]) throw new Error('Post not found');
             const postData = post.rows[0];
+
+            // Skip if a recurring post was paused or already published
+            if (postData.status === 'published' || (postData.is_recurring && postData.recurrence_paused)) {
+                return { skipped: true };
+            }
 
             const results: Record<string, { success: boolean; platformPostId?: string; error?: string }> = {};
 
@@ -187,6 +193,13 @@ export const initScheduler = () => {
                 triggerUserSync(postData.user_id).catch(console.error);
             }
 
+            // If this post is part of an active recurring schedule, spawn and queue the next occurrence
+            if (anySuccess && postData.is_recurring && !postData.recurrence_paused) {
+                spawnNextRecurringPost(postData, schedulePost).catch((recErr) => {
+                    console.error(`[Scheduler] Failed to spawn next recurring post for ${postId}:`, recErr);
+                });
+            }
+
             return results;
         } catch (error: any) {
             await db.query(
@@ -202,6 +215,7 @@ export const initScheduler = () => {
             const duePosts = await db.query(
                 `SELECT id FROM posts
                  WHERE status = 'scheduled'
+                 AND COALESCE(recurrence_paused, false) = false
                  AND scheduled_at <= NOW()
                  AND scheduled_at > NOW() - INTERVAL '5 minutes'`
             );

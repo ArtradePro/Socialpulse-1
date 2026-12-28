@@ -12,7 +12,9 @@ import {
     X,
     Trash2,
     Eye,
-    Edit3
+    Edit3,
+    Repeat,
+    RefreshCw
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
@@ -67,6 +69,16 @@ export const CalendarView: React.FC = () => {
             toast.error('Failed to delete post');
         } finally {
             setIsDeleting(null);
+        }
+    };
+
+    const handleQuickRecycle = async (id: string) => {
+        try {
+            await api.post(`/posts/${id}/recycle`, {});
+            toast.success('Post recycled for tomorrow!');
+            fetchPosts({ limit: 200 });
+        } catch {
+            toast.error('Failed to recycle post');
         }
     };
 
@@ -145,6 +157,7 @@ export const CalendarView: React.FC = () => {
                                                 }`}
                                             >
                                                 <PlatformIcon platform={p.platforms?.[0] || 'post'} size={10} />
+                                                {p.is_recurring && <Repeat className="w-2.5 h-2.5 shrink-0" />}
                                                 <span className="truncate">{p.content}</span>
                                             </div>
                                         ))}
@@ -201,12 +214,25 @@ export const CalendarView: React.FC = () => {
                                                 <div className="flex items-center justify-between mb-1">
                                                     <div className="flex items-center gap-2">
                                                         <span className="text-[10px] font-black text-indigo-400 uppercase tracking-widest">{p.platforms?.join(', ')}</span>
+                                                        {p.is_recurring && (
+                                                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-600 text-[10px] font-bold">
+                                                                <Repeat className="w-2.5 h-2.5" />
+                                                                {p.recurrence_frequency || 'recurring'}
+                                                            </span>
+                                                        )}
                                                         <div className="flex items-center gap-1 text-[10px] text-gray-400 font-bold">
                                                             <Clock className="w-3 h-3" />
                                                             {new Date(p.scheduled_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                                         </div>
                                                     </div>
                                                     <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                        <button
+                                                            onClick={() => handleQuickRecycle(p.id)}
+                                                            title="Recycle post for tomorrow"
+                                                            className="p-1.5 text-gray-400 hover:text-emerald-600 transition-colors"
+                                                        >
+                                                            <RefreshCw className="w-3.5 h-3.5" />
+                                                        </button>
                                                         <button className="p-1.5 text-gray-400 hover:text-indigo-600 transition-colors">
                                                             <Edit3 className="w-3.5 h-3.5" />
                                                         </button>

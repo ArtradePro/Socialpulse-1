@@ -1,14 +1,27 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import api from '../services/api';
 
-interface Post {
+export type RecurrenceFrequency = 'daily' | 'weekly' | 'biweekly' | 'monthly' | 'custom';
+
+export interface Post {
   id: string;
   content: string;
   platforms: string[];
-  status: 'draft' | 'scheduled' | 'published' | 'failed';
+  status: 'draft' | 'scheduled' | 'published' | 'partial' | 'failed';
   media_url?: string;
+  media_urls?: string[];
   scheduled_at?: string;
+  published_at?: string;
   created_at: string;
+  is_recurring?: boolean;
+  recurrence_frequency?: RecurrenceFrequency | null;
+  recurrence_interval_days?: number | null;
+  recurrence_days_of_week?: number[] | null;
+  recurrence_ends_at?: string | null;
+  recurrence_max_runs?: number | null;
+  recurrence_run_count?: number;
+  recurrence_paused?: boolean;
+  parent_post_id?: string | null;
 }
 
 interface PostsState {

@@ -437,3 +437,17 @@ ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS brand_color    TEXT         DEFA
 ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS brand_name     TEXT;
 ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS brand_logo_url TEXT;
 ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS custom_domain  VARCHAR(255) UNIQUE;
+
+-- ─── Post Recycling & Recurring Scheduling ────────────────────────────────────
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS is_recurring             BOOLEAN     NOT NULL DEFAULT false;
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS recurrence_frequency     VARCHAR(20);
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS recurrence_interval_days INTEGER;
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS recurrence_days_of_week  INTEGER[];
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS recurrence_ends_at       TIMESTAMP;
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS recurrence_max_runs      INTEGER;
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS recurrence_run_count     INTEGER     NOT NULL DEFAULT 0;
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS recurrence_paused        BOOLEAN     NOT NULL DEFAULT false;
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS parent_post_id           UUID        REFERENCES posts(id) ON DELETE SET NULL;
+
+CREATE INDEX IF NOT EXISTS idx_posts_recurring      ON posts(user_id, is_recurring, recurrence_paused) WHERE is_recurring = true;
+CREATE INDEX IF NOT EXISTS idx_posts_parent_post_id ON posts(parent_post_id) WHERE parent_post_id IS NOT NULL;
