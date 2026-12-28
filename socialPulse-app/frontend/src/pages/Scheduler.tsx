@@ -3,9 +3,10 @@ import { CalendarView } from '../components/scheduler/CalendarView';
 import { PostScheduler } from '../components/scheduler/PostScheduler';
 import { QueueManager } from '../components/scheduler/QueueManager';
 import { BulkScheduler } from '../components/scheduler/BulkScheduler';
+import { RecurringManager } from '../components/scheduler/RecurringManager';
 
 export const Scheduler = () => {
-  const [tab, setTab] = useState<'queue' | 'bulk'>('queue');
+  const [tab, setTab] = useState<'queue' | 'recurring' | 'bulk'>('queue');
 
   return (
     <div className="max-w-7xl mx-auto space-y-8">
@@ -16,15 +17,19 @@ export const Scheduler = () => {
         </div>
         <div className="flex items-center gap-4">
             <div className="flex gap-1 bg-gray-100 rounded-2xl p-1.5 shadow-xs">
-            {(['queue', 'bulk'] as const).map(t => (
+            {([
+              { id: 'queue', label: 'Calendar' },
+              { id: 'recurring', label: 'Recurring & Recycle' },
+              { id: 'bulk', label: 'Bulk Upload' },
+            ] as const).map(t => (
                 <button
-                key={t}
-                onClick={() => setTab(t)}
-                className={`px-6 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${
-                    tab === t ? 'bg-white text-indigo-600 shadow-md' : 'text-gray-400 hover:text-gray-600'
+                key={t.id}
+                onClick={() => setTab(t.id)}
+                className={`px-5 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${
+                    tab === t.id ? 'bg-white text-indigo-600 shadow-md' : 'text-gray-400 hover:text-gray-600'
                 }`}
                 >
-                {t === 'queue' ? 'Calendar' : 'Bulk Upload'}
+                {t.label}
                 </button>
             ))}
             </div>
@@ -42,6 +47,8 @@ export const Scheduler = () => {
                 <PostScheduler />
             </div>
             </div>
+        ) : tab === 'recurring' ? (
+            <RecurringManager />
         ) : (
             <div className="bg-white rounded-[2.5rem] border border-gray-100 p-8 shadow-xl shadow-gray-200/50">
                 <BulkScheduler />
