@@ -16,6 +16,7 @@ const PLATFORMS = [
   'tiktok',
   'youtube',
   'pinterest',
+  'reddit',
 ] as const;
 
 const DAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];

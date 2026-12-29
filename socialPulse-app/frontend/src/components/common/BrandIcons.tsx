@@ -39,6 +39,20 @@ export const PinterestIcon: React.FC<IconProps> = ({ size = 24, className }) => 
   </svg>
 );
 
+export const RedditIcon: React.FC<IconProps> = ({ size = 24, className }) => (
+  <svg width={size} height={size} viewBox="0 0 32 32" fill="none" className={className}>
+    <rect width="32" height="32" rx="8" fill="#FF4500" />
+    <circle cx="16" cy="18" r="7.5" fill="#ffffff" />
+    <circle cx="10.5" cy="16.5" r="2.2" fill="#ffffff" />
+    <circle cx="21.5" cy="16.5" r="2.2" fill="#ffffff" />
+    <circle cx="13.5" cy="17.2" r="1.2" fill="#FF4500" />
+    <circle cx="18.5" cy="17.2" r="1.2" fill="#FF4500" />
+    <path d="M13.2 21c.8.8 4.8.8 5.6 0" stroke="#FF4500" strokeWidth="1.4" strokeLinecap="round" />
+    <path d="M16 10.5l1.6-4 3.4.9" stroke="#ffffff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    <circle cx="22" cy="7.7" r="1.6" fill="#ffffff" />
+  </svg>
+);
+
 export const PlatformIcon: React.FC<{ platform: string; size?: number; className?: string }> = ({ platform, size = 24, className = "" }) => {
   const p = platform.toLowerCase();
   const props = { size, className };
@@ -59,6 +73,8 @@ export const PlatformIcon: React.FC<{ platform: string; size?: number; className
       return <YoutubeIcon {...props} />;
     case 'pinterest':
       return <PinterestIcon {...props} />;
+    case 'reddit':
+      return <RedditIcon {...props} />;
     default:
       return <Globe size={size} className={className} />;
   }

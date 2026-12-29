@@ -23,6 +23,7 @@ const platforms = [
     { id: 'tiktok',    label: 'TikTok',    icon: 'tiktok',    gradient: 'bg-tiktok-gradient',    limit: 2200 },
     { id: 'youtube',   label: 'YouTube',   icon: 'youtube',   gradient: 'bg-youtube-gradient',   limit: 5000 },
     { id: 'pinterest', label: 'Pinterest', icon: 'pinterest', gradient: 'bg-pinterest-gradient', limit: 500 },
+    { id: 'reddit',    label: 'Reddit',    icon: 'reddit',    gradient: 'bg-orange-500',         limit: 40000 },
 ];
 const tones = ['Professional', 'Casual', 'Humorous', 'Inspirational', 'Educational', 'Promotional'];
 const contentLengths = ['Short', 'Medium', 'Long'];

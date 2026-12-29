@@ -861,4 +861,105 @@ export const youtubeCallback = async (req: Request, res: Response): Promise<void
     }
 };
 
+// ─────────────────────────────────────────────────────────────────────────────
+// REDDIT (OAuth 2.0)
+// ─────────────────────────────────────────────────────────────────────────────
+
+const REDDIT_USER_AGENT = process.env.REDDIT_USER_AGENT || 'web:usesocialpulse:v1.0.0 (by /u/socialpulse)';
+
+export const redditConnect = (req: Request, res: Response): void => {
+    const userId = (req as any).user.userId;
+    const state = mkState(userId, undefined, getReqWorkspaceId(req));
+    const redirect = process.env.REDDIT_REDIRECT_URI || `${BACKEND_URL}/api/oauth/reddit/callback`;
+    const clientId = process.env.REDDIT_CLIENT_ID || '';
+
+    const params = new URLSearchParams({
+        client_id:     clientId,
+        response_type: 'code',
+        state,
+        redirect_uri:  redirect,
+        duration:      'permanent',
+        scope:         'identity submit read',
+    });
+
+    res.redirect(`https://www.reddit.com/api/v1/authorize?${params}`);
+};
+
+export const redditCallback = async (req: Request, res: Response): Promise<void> => {
+    const { code, state } = req.query as { code?: string; state?: string };
+    const stateData = state ? consumeState(state) : null;
+
+    if (!code || !stateData) {
+        res.redirect(`${FRONTEND_URL}/settings?error=reddit_auth_failed`);
+        return;
+    }
+
+    try {
+        const redirect     = process.env.REDDIT_REDIRECT_URI || `${BACKEND_URL}/api/oauth/reddit/callback`;
+        const clientId     = process.env.REDDIT_CLIENT_ID || '';
+        const clientSecret = process.env.REDDIT_CLIENT_SECRET || '';
+        const basicAuth    = Buffer.from(`${clientId}:${clientSecret}`).toString('base64');
+
+        const tokenRes = await axios.post(
+            'https://www.reddit.com/api/v1/access_token',
+            new URLSearchParams({
+                grant_type:   'authorization_code',
+                code,
+                redirect_uri: redirect,
+            }),
+            {
+                headers: {
+                    Authorization:  `Basic ${basicAuth}`,
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'User-Agent':   REDDIT_USER_AGENT,
+                },
+            }
+        );
+
+        const { access_token, refresh_token, expires_in } = tokenRes.data;
+        const expiresAt = expires_in ? new Date(Date.now() + expires_in * 1000) : null;
+
+        let redditId = 'reddit_user';
+        let username = 'Reddit User';
+        let avatar: string | null = null;
+        let karma = 0;
+
+        try {
+            const meRes = await axios.get('https://oauth.reddit.com/api/v1/me', {
+                headers: {
+                    Authorization: `Bearer ${access_token}`,
+                    'User-Agent':  REDDIT_USER_AGENT,
+                },
+            });
+            if (meRes.data) {
+                redditId = meRes.data.id || redditId;
+                username = meRes.data.name ? `u/${meRes.data.name}` : username;
+                avatar = meRes.data.icon_img ? String(meRes.data.icon_img).split('?')[0] : null;
+                karma = Number(meRes.data.total_karma || 0);
+            }
+        } catch (meErr) {
+            console.warn('[Reddit] Could not fetch profile details:', meErr);
+        }
+
+        await upsertAccount(
+            stateData.userId,
+            'reddit',
+            redditId,
+            username,
+            access_token,
+            refresh_token ?? null,
+            expiresAt,
+            avatar,
+            karma,
+            undefined,
+            stateData.workspaceId
+        );
+
+        res.redirect(`${FRONTEND_URL}/settings?connected=reddit`);
+    } catch (err: any) {
+        console.error('[OAuth] Reddit callback error:', err?.response?.data || err.message);
+        res.redirect(`${FRONTEND_URL}/settings?error=reddit_auth_failed`);
+    }
+};
+
 

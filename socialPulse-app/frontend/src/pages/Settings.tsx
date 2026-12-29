@@ -20,6 +20,7 @@ const PLATFORMS = [
     { key: 'tiktok',    label: 'TikTok',        icon: <PlatformIcon platform="tiktok"    size={20} />, color: 'black' },
     { key: 'youtube',   label: 'YouTube',       icon: <PlatformIcon platform="youtube"   size={20} />, color: 'red'   },
     { key: 'pinterest', label: 'Pinterest',     icon: <PlatformIcon platform="pinterest" size={20} />, color: 'red'   },
+    { key: 'reddit',    label: 'Reddit',        icon: <PlatformIcon platform="reddit"    size={20} />, color: 'orange'},
 ] as const;
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
