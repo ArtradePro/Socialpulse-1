@@ -586,9 +586,11 @@ export const tiktokConnect = (req: Request, res: Response): void => {
 
     const clientKey = process.env.TIKTOK_CLIENT_KEY || process.env.TIKTOK_CLIENT_ID || '';
 
+    const scopes = process.env.TIKTOK_SCOPES || 'user.info.basic,video.upload';
+
     const params = new URLSearchParams({
         client_key:            clientKey,
-        scope:                 'user.info.basic,video.publish,video.upload',
+        scope:                 scopes,
         response_type:         'code',
         redirect_uri:          redirect,
         state,
