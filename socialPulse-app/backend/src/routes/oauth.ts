@@ -15,6 +15,7 @@ import {
     tiktokConnect,    tiktokCallback,
     pinterestConnect, pinterestCallback,
     youtubeConnect,   youtubeCallback,
+    redditConnect,    redditCallback,
 } from '../controllers/oauth.controller';
 
 const router = Router();
@@ -56,5 +57,9 @@ router.get('/pinterest/callback', pinterestCallback);
 // YouTube
 router.get('/youtube/connect',    authenticateQuery, youtubeConnect);
 router.get('/youtube/callback',   youtubeCallback);
+
+// Reddit
+router.get('/reddit/connect',     authenticateQuery, redditConnect);
+router.get('/reddit/callback',    redditCallback);
 
 export default router;
